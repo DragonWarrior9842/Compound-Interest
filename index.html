@@ -402,13 +402,12 @@
       const usual = defaultPeriod(r);
       const select = document.getElementById('compound-period');
       const daily = r.rate === 1;
-      const choices = daily ? [1, 3, 6, 12] : usual === 12 ? [12] : [usual, 12];
+      const choices = daily ? [1, 3, 6, 12] : [6, 12];
       select.replaceChildren(...choices.map(n => new Option(periodLabels[n] + (n === usual ? " (default)" : ""), n)));
       document.getElementById("manual-days-field").style.display = daily ? "" : "none";
       document.getElementById("inp-months").step = daily ? "1" : "any";
       setText("day-rule", daily ? "Each leftover day earns 1/30 of the monthly interest." : "Any extra day counts as a full month.");
       select.value = String(period);
-      select.disabled = usual === 12;
       setText('lbl-badge', r.label);
       document.title = r.label + ' Compound Interest Calculator';
       setText('lbl-h1', r.label + ' ' + periodLabels[period] + ' Compounding Calculator');
