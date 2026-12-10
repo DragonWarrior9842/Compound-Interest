@@ -12,7 +12,7 @@ function roundedCompoundAmount(principal, months, period, periodRate, remainderR
   return Number((numerator + denominator - 1n) / denominator);
 }
 
-function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, preview, clearAlerts, showError}) {
+function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, getPeriod = () => 12, setPeriod, preview, clearAlerts, showError}) {
   const byId = id => document.getElementById(id);
   const principal = byId('inp-principal');
   const start = byId('inp-start-date');
@@ -48,12 +48,14 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, pr
       b = Math.ceil(months.valueAsNumber);
       if (!Number.isSafeInteger(b) || b < 1) return invalid('Enter a positive number of months.', months);
     }
-    const amount = calculate(a, b);
+    const period = getPeriod();
+    const amount = calculate(a, b, period);
     if (!Number.isFinite(amount)) return invalid('The amount exceeds the calculator’s numeric range.', principal);
-    return {principal: a, months: b, interest: amount - a, amount, mode, startDate, endDate};
+    return {principal: a, months: b, interest: amount - a, amount, mode, period, startDate, endDate};
   }
 
   function loadForm(values) {
+    if (setPeriod) setPeriod(values.period);
     if (setMode) setMode(values.mode);
     principal.value = values.principal;
     start.value = values.startDate;
@@ -87,7 +89,7 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, pr
   function edit(entry) {
     if (editing && !update(true)) return;
     if (!editing) {
-      draft = {mode: getMode(), principal: principal.value, startDate: start.value,
+      draft = {mode: getMode(), period: getPeriod(), principal: principal.value, startDate: start.value,
         endDate: end.value, months: months ? months.value : ''};
     }
     editing = null;

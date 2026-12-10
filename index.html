@@ -138,6 +138,7 @@
 .entry-actions button { font: inherit; color: var(--accent); background: transparent; border: 0; padding: .55rem; cursor: pointer; }
 .entry-actions button:last-child { color: var(--danger); }
 .entry-actions button:hover { text-decoration: underline; }
+    #compound-period { font: inherit; padding: .68rem; color: var(--text-primary); background: var(--bg-base); border: 1px solid var(--border); border-radius: var(--radius-sm); }
   </style>
   <link rel="stylesheet" href="date-picker.css" />
 </head><body>
@@ -181,6 +182,10 @@
 
       <!-- Principal (always visible) -->
       <div class="form-grid-3" style="margin-bottom:1.15rem;">
+        <div class="field-group">
+          <label for="compound-period">Compounding frequency</label>
+          <select id="compound-period"></select>
+        </div>
         <div class="field-group">
           <label for="inp-principal">Principal Amount (&#8377;)</label>
           <div class="input-wrap">
@@ -272,6 +277,7 @@
               <th scope="col">Count</th>
               <th scope="col">Principal (&#8377;)</th>
               <th scope="col" class="th-m">Months (b)</th>
+              <th scope="col">Compounding</th>
               <th scope="col">Interest (&#8377;)</th>
               <th scope="col">Total Amount (&#8377;)</th>
               <th scope="col">Actions</th>
@@ -283,6 +289,7 @@
               <td>Totals</td>
               <td class="tf-p" id="tf-p">0</td>
               <td class="tf-m" id="tf-m">0</td>
+              <td></td>
               <td class="tf-i" id="tf-i">0</td>
               <td class="tf-a" id="tf-a">0</td>
               <td></td>
@@ -322,7 +329,11 @@
     ];
 
     var tabState = {};
-    RATES.forEach(function(r){ tabState[r.id]={entries:[]}; });
+    function defaultPeriod(rate) {
+      return rate.monthly ? 1 : rate.annual ? 12 : 6;
+    }
+    const periodLabels = {1: 'Monthly', 6: 'Every 6 months', 12: 'Annually'};
+    RATES.forEach(function(r){ tabState[r.id]={entries:[], period: defaultPeriod(r)}; });
 
     var currentTab = RATES[0];
     var inputMode  = 'date';
@@ -377,16 +388,28 @@
     }
 
     /* ---- Header / freq text ---- */
+    function setPeriod(period) {
+      tabState[currentTab.id].period = period || defaultPeriod(currentTab);
+      updateHeaderText();
+    }
+
     function updateHeaderText() {
       var r = currentTab;
+      const period = tabState[r.id].period;
+      const usual = defaultPeriod(r);
+      const select = document.getElementById('compound-period');
+      select.replaceChildren(new Option(periodLabels[usual] + ' (default)', usual));
+      if (usual !== 12) select.add(new Option('Annually', 12));
+      select.value = String(period);
+      select.disabled = usual === 12;
       setText('lbl-badge', r.label);
       document.title = r.label + ' Compound Interest Calculator';
-      if (r.monthly) {
+      if (period === 1) {
         setText('lbl-h1', r.label + ' Monthly Compounding Calculator');
         document.getElementById('freq-text').innerHTML =
           'Compounding Frequency: <strong>Monthly</strong> (Interest added every 1 month)';
         setText('lbl-formula', 'Amount = a \u00d7 (1 + '+r.rate+'/100)\u1d47  where b = total months');
-      } else if (r.annual) {
+      } else if (period === 12) {
         setText('lbl-h1', r.label + ' Annual Compounding Calculator');
         document.getElementById('freq-text').innerHTML =
           'Compounding Frequency: <strong>Annually</strong> (Interest added every 12 months)';
@@ -474,8 +497,7 @@
 
     var editor;
 
-    function calculate(a, b) {
-      const period = currentTab.monthly ? 1 : currentTab.annual ? 12 : 6;
+    function calculate(a, b, period = defaultPeriod(currentTab)) {
       const monthlyRate = Math.round(currentTab.rate * 100);
       return roundedCompoundAmount(a, b, period, period * monthlyRate, monthlyRate);
     }
@@ -497,6 +519,7 @@
         tr.innerHTML='<td>'+(i+1)+'</td>'+
           '<td class="td-p">'+fmtNum(e.principal)+'</td>'+
           '<td class="td-m">'+ fmtNum(e.months) + '</td>'+
+          '<td>'+periodLabels[e.period || defaultPeriod(currentTab)]+'</td>'+
           '<td class="td-i">'+fmtNum(e.interest)+'</td>'+
           '<td class="td-a">'+fmtNum(e.amount)+'</td>';
         editor.addActions(tr, e, i);
@@ -522,6 +545,7 @@
     function resetCurrentTab() {
       editor.finish(false);
       tabState[currentTab.id].entries=[];
+      setPeriod(defaultPeriod(currentTab));
       renderCurrentTable(); updateSummary(); clearAlerts(); clearForm(); hideDatePreview();
       if(inpPrincipal) inpPrincipal.focus();
     }
@@ -555,8 +579,13 @@
 
       editor = createEntryEditor({
         getEntries: () => tabState[currentTab.id].entries, calculate,
+        getPeriod: () => tabState[currentTab.id].period, setPeriod,
         refresh: () => { renderCurrentTable(); updateSummary(); },
         getMode: () => inputMode, setMode: setInputMode, preview: updatePreview, clearAlerts, showError
+      });
+      document.getElementById('compound-period').addEventListener('change', function () {
+        setPeriod(Number(this.value));
+        editor.update();
       });
       document.getElementById("btn-reset").onclick = resetCurrentTab;
       inpPrincipal.focus();
