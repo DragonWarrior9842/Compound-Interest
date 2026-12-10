@@ -6,7 +6,7 @@
      a * Math.pow(1 + Rate/100, c) * (1 + d / 100)
      c = floor(b / 12)   — complete years
      d = b % 12          — remaining months
-     b = calculated from date difference + rounding rule
+     b = calculated from exact calendar interval
 
    Display rules (Ankur.java):
      principal : Math.floor()
@@ -93,17 +93,6 @@
     return new Date(t.getFullYear(), t.getMonth(), t.getDate());
   }
 
-  function toInputValue(d) {
-    var mm = String(d.getMonth() + 1).padStart(2, '0');
-    var dd = String(d.getDate()).padStart(2, '0');
-    return d.getFullYear() + '-' + mm + '-' + dd;
-  }
-
-  function parseInputDate(val) {
-    var p = val.split('-');
-    return new Date(+p[0], +p[1] - 1, +p[2]);
-  }
-
   function fmtDate(d) {
     var M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     return d.getDate() + ' ' + M[d.getMonth()] + ' ' + d.getFullYear();
@@ -113,43 +102,12 @@
     return n.toLocaleString('en-IN');
   }
 
-  /* ── Date → Months with rounding rule ──────────────────────── */
-  /*
-    Steps:
-    1. Count whole months between startDate and endDate.
-    2. Advance startDate by those months and count leftover days.
-    3. Rounding rule:
-         leftover 1-2 days → round down (ignore)
-         leftover 3+ days  → round up (+1 month)
-  */
-  function calcMonths(startDate, endDate) {
-    var sy = startDate.getFullYear(), sm = startDate.getMonth(), sd = startDate.getDate();
-    var ny = endDate.getFullYear(),   nm = endDate.getMonth();
-
-    var totalM = (ny - sy) * 12 + (nm - sm);
-
-    /* leftover days after advancing startDate by totalM months */
-    var advDate = new Date(sy, sm + totalM, sd);
-    var rawDays = Math.floor((endDate - advDate) / 86400000);
-
-    var roundedUp = (rawDays >= 3);
-    if (roundedUp) totalM++;
-
-    /* display values (pre-rounding raw diff) */
-    var preTotalM = roundedUp ? totalM - 1 : totalM;
-    var rawYears  = Math.floor(preTotalM / 12);
-    var rawMonths = preTotalM % 12;
-
-    return { b: totalM, rawYears: rawYears, rawMonths: rawMonths, rawDays: rawDays, roundedUp: roundedUp };
-  }
-
   /* ── Formula (generalized Ankur.java) ──────────────────────── */
   function calculate(a, b) {
     var c = Math.floor(b / 12);                            /* complete years  */
     var d = b % 12;                                        /* remaining months */
     var amount   = a * Math.pow(1 + C.rate / 100, c) * (1 + d / 100);
-    var interest = amount - a;
-    return { amount: amount, interest: interest };
+    return amount;
   }
 
   /* Java display rules */
@@ -170,13 +128,13 @@
 
     var sd = parseInputDate(sv);
     var ed = parseInputDate(ev);
-    if (sd >= ed) { datePreview.classList.remove('show'); return; }
+    if (!sd || !ed || sd > todayLocal() || sd >= ed) { datePreview.classList.remove('show'); return; }
 
     var info = calcMonths(sd, ed);
 
     setText('dp-start',  fmtDate(sd));
     setText('dp-end',    fmtDate(ed));
-    setText('dp-months', info.b + ' months');
+    setText('dp-months', fmtNum(info.b) + ' months');
 
     /* raw diff string */
     var parts = [];
@@ -184,23 +142,7 @@
     if (info.rawMonths > 0) parts.push(info.rawMonths + (info.rawMonths === 1 ? ' month': ' months'));
     if (info.rawDays   > 0) parts.push(info.rawDays   + (info.rawDays   === 1 ? ' day'  : ' days'));
 
-    var rawEl  = document.getElementById('dp-raw');
-    var descEl = document.getElementById('dp-desc');
-    var pillEl = document.getElementById('dp-pill');
-    if (rawEl) rawEl.innerHTML = '<strong>' + (parts.join(', ') || '0 days') + '</strong>';
-
-    if (descEl && pillEl) {
-      if (info.roundedUp) {
-        descEl.innerHTML = 'Days &ge; 3 &rarr; rounded <span class="hi">up</span> to ' + info.b + ' months (b)';
-        pillEl.textContent = '\u2191 Rounded up (+1 month)';
-        pillEl.className   = 'rounding-badge up';
-      } else {
-        descEl.innerHTML = 'Days &le; 2 &rarr; leftover days <span class="hi">ignored</span>, using ' + info.b + ' months (b)';
-        pillEl.textContent = '\u2193 Rounded down (days ignored)';
-        pillEl.className   = 'rounding-badge down';
-      }
-    }
-
+    setText('dp-raw', parts.join(', '));
     datePreview.classList.add('show');
   }
 
@@ -217,48 +159,7 @@
   }
 
   /* ── Add entry ──────────────────────────────────────────────── */
-  function addEntry() {
-    clearAlerts();
-
-    var rawA = inpPrincipal ? inpPrincipal.value.trim() : '';
-    var sv   = inpStartDate   ? inpStartDate.value   : '';
-    var ev   = inpCurrentDate ? inpCurrentDate.value : '';
-
-    if (!rawA) { showError('Please enter a Principal amount.', inpPrincipal); return; }
-    if (!sv)   { showError('Please select a Start Date.',      inpStartDate);  return; }
-
-    var a = parseFloat(rawA);
-    if (isNaN(a) || a < 0) { showError('Principal must be a non-negative number.', inpPrincipal); return; }
-
-    /* Java loop-exit: principal == 0 */
-    if (a === 0) {
-      if (alertInfo) alertInfo.classList.add('show');
-      inpPrincipal.value = '';
-      if (inpStartDate) inpStartDate.value = '';
-      if (datePreview)  datePreview.classList.remove('show');
-      inpPrincipal.focus();
-      return;
-    }
-
-    var sd = parseInputDate(sv);
-    var ed = ev ? parseInputDate(ev) : todayLocal();
-
-    if (sd >= ed) { showError('Start Date must be before Current Date.', inpStartDate); return; }
-
-    var info = calcMonths(sd, ed);
-    if (info.b <= 0) { showError('Difference must be at least 1 month.', inpStartDate); return; }
-
-    var result = calculate(a, info.b);
-    entries.push({ principal: a, interest: result.interest, months: info.b, amount: result.amount });
-
-    renderTable();
-    updateSummary();
-
-    inpPrincipal.value = '';
-    if (inpStartDate) inpStartDate.value = '';
-    if (datePreview)  datePreview.classList.remove('show');
-    inpPrincipal.focus();
-  }
+  var editor;
 
   /* ── Render table rows ──────────────────────────────────────── */
   function renderTable() {
@@ -267,8 +168,8 @@
     var tableBody    = document.getElementById('table-body');
     var badge        = document.getElementById('entry-badge');
 
-    if (tableSection) tableSection.classList.add('show');
-    if (summaryRow)   summaryRow.classList.add('show');
+    if (tableSection) tableSection.classList.toggle('show', entries.length > 0);
+    if (summaryRow)   summaryRow.classList.toggle('show', entries.length > 0);
     if (!tableBody)   return;
 
     tableBody.innerHTML = '';
@@ -278,9 +179,10 @@
       tr.innerHTML =
         '<td>' + (i + 1) + '</td>' +
         '<td class="td-p">' + fmtNum(dP(e.principal)) + '</td>' +
-        '<td class="td-m">' + e.months + '</td>' +
+        '<td class="td-m">' + fmtNum(e.months) + '</td>' +
         '<td class="td-i">' + fmtNum(dI(e.interest))  + '</td>' +
         '<td class="td-a">' + fmtNum(dA(e.amount))    + '</td>';
+      editor.addActions(tr, e, i);
       tableBody.appendChild(tr);
     });
 
@@ -295,17 +197,18 @@
     var totA = entries.reduce(function (s, e) { return s + dA(e.amount);    }, 0);
 
     setText('chip-p', fmtNum(totP));
-    setText('chip-m', totM);
+    setText('chip-m', fmtNum(totM));
     setText('chip-i', fmtNum(totI));
     setText('chip-a', fmtNum(totA));
     setText('tf-p', fmtNum(totP));
-    setText('tf-m', totM);
+    setText('tf-m', fmtNum(totM));
     setText('tf-i', fmtNum(totI));
     setText('tf-a', fmtNum(totA));
   }
 
   /* ── Reset all entries ──────────────────────────────────────── */
   function resetAll() {
+    editor.finish(false);
     entries.length = 0;
     var tableSection = document.getElementById('table-section');
     var summaryRow   = document.getElementById('summary-row');
@@ -339,21 +242,21 @@
 
     /* Cap start date to today */
     if (inpStartDate) {
-      inpStartDate.setAttribute('max', toInputValue(todayLocal()));
+      inpStartDate.addEventListener('input', updatePreview);
       inpStartDate.addEventListener('change', updatePreview);
     }
-    if (inpCurrentDate) inpCurrentDate.addEventListener('change', updatePreview);
-
-    var btnAdd   = document.getElementById('btn-add');
-    var btnReset = document.getElementById('btn-reset');
-    if (btnAdd)   btnAdd.addEventListener('click', addEntry);
-    if (btnReset) btnReset.addEventListener('click', resetAll);
-
-    if (inpPrincipal) {
-      inpPrincipal.addEventListener('keydown', function (e) { if (e.key === 'Enter') addEntry(); });
-      inpPrincipal.focus();
+    if (inpCurrentDate) {
+      inpCurrentDate.addEventListener('input', updatePreview);
+      inpCurrentDate.addEventListener('change', updatePreview);
     }
 
+    editor = createEntryEditor({
+      getEntries: () => entries, calculate,
+      refresh: () => { renderTable(); updateSummary(); },
+      getMode: () => "date", preview: updatePreview, clearAlerts, showError
+    });
+    document.getElementById("btn-reset").onclick = resetAll;
+    inpPrincipal.focus();
     updateSummary();
   });
 

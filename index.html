@@ -64,8 +64,7 @@
     .input-wrap{position:relative;display:flex;align-items:center}
     .input-wrap .icon{position:absolute;left:0.85rem;font-size:0.88rem;color:var(--text-muted);pointer-events:none;transition:color var(--transition);z-index:1}
     .input-wrap:focus-within .icon{color:var(--accent)}
-    .field-group input[type="number"],.field-group input[type="date"]{width:100%;padding:0.7rem 0.9rem 0.7rem 2.35rem;background:rgba(255,255,255,0.04);border:1.5px solid var(--border);border-radius:var(--radius-sm);color:var(--text-primary);font-family:'Inter',sans-serif;font-size:0.92rem;font-weight:500;outline:none;transition:border-color var(--transition),box-shadow var(--transition),background var(--transition);color-scheme:dark}
-    .field-group input[type="date"]::-webkit-calendar-picker-indicator{filter:brightness(0.65)sepia(1)saturate(6)hue-rotate(140deg);cursor:pointer}
+    .field-group input[type="number"],.field-group input.wheel-date{width:100%;padding:0.7rem 0.9rem 0.7rem 2.35rem;background:rgba(255,255,255,0.04);border:1.5px solid var(--border);border-radius:var(--radius-sm);color:var(--text-primary);font-family:'Inter',sans-serif;font-size:0.92rem;font-weight:500;outline:none;transition:border-color var(--transition),box-shadow var(--transition),background var(--transition);color-scheme:dark}
     .field-group input:focus{border-color:var(--border-focus);background:rgba(255,255,255,0.06);box-shadow:0 0 0 3px var(--accent-dim)}
     .field-hint{font-size:0.69rem;color:var(--text-muted);line-height:1.4}
     #date-fields-row{display:grid;grid-template-columns:1fr 1fr;gap:1.15rem}
@@ -86,9 +85,6 @@
     .v-purple{color:var(--purple)}.v-accent{color:var(--accent);transition:color 0.4s ease}.v-gold{color:var(--gold);font-size:1.05rem;font-weight:800}
     .dp-rule{padding-top:0.75rem;border-top:1px solid var(--border);font-size:0.78rem;color:var(--text-secondary);line-height:1.55}
     .dp-rule strong{color:var(--purple)}.dp-rule .hi{color:var(--accent);font-weight:700;transition:color 0.4s ease}
-    .rounding-badge{display:inline-flex;align-items:center;gap:0.3rem;margin-top:0.48rem;padding:0.2rem 0.68rem;border-radius:100px;font-size:0.68rem;font-weight:700}
-    .rounding-badge.down{background:rgba(74,86,120,0.3);border:1px solid rgba(74,86,120,0.45);color:var(--text-secondary)}
-    .rounding-badge.up{background:var(--accent-dim);border:1px solid var(--border-focus);color:var(--accent)}
     .btn-row{display:flex;gap:0.8rem;margin-top:1.4rem;flex-wrap:wrap}
     .btn{display:inline-flex;align-items:center;gap:0.42rem;padding:0.68rem 1.35rem;border-radius:var(--radius-sm);font-family:'Inter',sans-serif;font-size:0.86rem;font-weight:600;cursor:pointer;border:none;transition:all var(--transition);letter-spacing:0.01em}
     .btn:active{transform:scale(0.97)}
@@ -137,7 +133,13 @@
     input[type=number]{-moz-appearance:textfield}
     ::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-track{background:transparent}
     ::-webkit-scrollbar-thumb{background:var(--accent-dim);border-radius:10px}::-webkit-scrollbar-thumb:hover{background:var(--accent-glow)}
+.btn[hidden] { display: none; }
+.entry-actions { white-space: nowrap; }
+.entry-actions button { font: inherit; color: var(--accent); background: transparent; border: 0; padding: .55rem; cursor: pointer; }
+.entry-actions button:last-child { color: var(--danger); }
+.entry-actions button:hover { text-decoration: underline; }
   </style>
+  <link rel="stylesheet" href="date-picker.css" />
 </head><body>
   <nav id="main-nav">
     <div class="nav-inner">
@@ -165,7 +167,7 @@
     </header>
 
     <div class="glass-card input-section">
-      <div class="section-title">New Entry</div>
+      <div class="section-title" id="entry-heading">New Entry</div>
 
       <!-- Input Mode Toggle -->
       <div class="input-mode-toggle" role="group" aria-label="Time input method">
@@ -195,7 +197,7 @@
           <label for="inp-start-date">Start Date</label>
           <div class="input-wrap">
             <span class="icon" aria-hidden="true">&#128197;</span>
-            <input type="date" id="inp-start-date" autocomplete="off" />
+            <input type="text" class="wheel-date" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" id="inp-start-date" autocomplete="off" />
           </div>
           <span class="field-hint">Date from which interest is applied.</span>
         </div>
@@ -203,7 +205,7 @@
           <label for="inp-current-date">Current Date</label>
           <div class="input-wrap">
             <span class="icon" aria-hidden="true">&#128204;</span>
-            <input type="date" id="inp-current-date" autocomplete="off" />
+            <input type="text" class="wheel-date" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" id="inp-current-date" autocomplete="off" />
           </div>
           <span class="field-hint">Auto-filled with today. Adjust if needed.</span>
         </div>
@@ -230,8 +232,7 @@
           <div><div class="dp-cell-label">Months Used (b)</div><div class="dp-cell-value v-gold" id="dp-months">&#8212;</div></div>
         </div>
         <div class="dp-rule">
-          Raw difference: <span id="dp-raw">&#8212;</span> &mdash; <span id="dp-desc"></span>
-          <br/><span class="rounding-badge" id="dp-pill"></span>
+          Elapsed time: <strong id="dp-raw"></strong>
         </div>
       </div>
 
@@ -245,6 +246,7 @@
 
       <div class="btn-row">
         <button class="btn btn-primary" id="btn-add" type="button">&#43; Add Entry</button>
+        <button class="btn btn-secondary" id="btn-cancel-edit" type="button" hidden>Cancel edit</button>
         <button class="btn btn-secondary" id="btn-reset" type="button">&#128465; Reset All</button>
       </div>
     </div>
@@ -272,6 +274,7 @@
               <th scope="col" class="th-m">Months (b)</th>
               <th scope="col">Interest (&#8377;)</th>
               <th scope="col">Total Amount (&#8377;)</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody id="table-body"></tbody>
@@ -282,6 +285,7 @@
               <td class="tf-m" id="tf-m">0</td>
               <td class="tf-i" id="tf-i">0</td>
               <td class="tf-a" id="tf-a">0</td>
+              <td></td>
             </tr>
           </tfoot>
         </table>
@@ -290,10 +294,13 @@
 
     <footer id="page-footer">
       Formula: <span class="f-a" id="lbl-formula"></span><br/>
-      d &amp; c = vars per tab &nbsp;|&nbsp; Date rounding: 1&#8211;2 leftover days &#8594; ignore &nbsp;&#183;&nbsp; 3+ days &#8594; +1 month &nbsp;|&nbsp;
+      d &amp; c = vars per tab &nbsp;|&nbsp; Partial months use the actual days between monthly anniversaries. &nbsp;|&nbsp;
       Interest &amp; Amount via <span class="f-a">Math.ceil()</span>
     </footer>
   </div>
+  <script src="date-picker.js"></script>
+  <script src="calendar-months.js"></script>
+  <script src="entry-editor.js"></script>
   <script>
     /* ================================================================
        CompoundCalc SPA
@@ -351,6 +358,7 @@
     function switchTab(id) {
       var r = RATES.find(function(x){ return x.id===id; });
       if (!r || r.id===currentTab.id) return;
+      editor.finish(false);
       currentTab = r;
       applyTheme(r);
       updateTabButtons();
@@ -418,6 +426,7 @@
         btnDate.classList.remove('active');
       }
       clearAlerts();
+      if (editor) editor.update();
     }
 
     /* ---- Display helpers (Ankur.java rules) ---- */
@@ -427,22 +436,7 @@
     function setText(id,val){ var el=document.getElementById(id); if(el) el.textContent=val; }
     function fmtNum(n){ return n.toLocaleString('en-IN'); }
     function todayLocal(){ var t=new Date(); return new Date(t.getFullYear(),t.getMonth(),t.getDate()); }
-    function toInputValue(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-    function parseInputDate(val){ var p=val.split('-'); return new Date(+p[0],+p[1]-1,+p[2]); }
     function fmtDate(d){ var M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return d.getDate()+' '+M[d.getMonth()]+' '+d.getFullYear(); }
-
-    /* ---- Date -> Months (rounding rule strictly preserved) ---- */
-    function calcMonths(startDate, endDate) {
-      var sy=startDate.getFullYear(), sm=startDate.getMonth(), sd=startDate.getDate();
-      var ny=endDate.getFullYear(),   nm=endDate.getMonth();
-      var totalM = (ny-sy)*12 + (nm-sm);
-      var advDate = new Date(sy, sm+totalM, sd);
-      var rawDays = Math.floor((endDate - advDate) / 86400000);
-      var roundedUp = (rawDays >= 3);
-      if (roundedUp) totalM++;
-      var preM = roundedUp ? totalM-1 : totalM;
-      return { b:totalM, rawYears:Math.floor(preM/12), rawMonths:preM%12, rawDays:rawDays, roundedUp:roundedUp };
-    }
 
     /* ---- Live date preview ---- */
     var inpStartDate, inpCurrentDate, datePreviewEl;
@@ -452,26 +446,16 @@
       var sv=inpStartDate.value, ev=inpCurrentDate.value;
       if (!sv||!ev){ datePreviewEl.classList.remove('show'); return; }
       var sd=parseInputDate(sv), ed=parseInputDate(ev);
-      if (sd>=ed){ datePreviewEl.classList.remove('show'); return; }
+      if (!sd || !ed || sd > todayLocal() || sd >= ed){ datePreviewEl.classList.remove('show'); return; }
       var info=calcMonths(sd,ed);
       setText('dp-start', fmtDate(sd));
       setText('dp-end',   fmtDate(ed));
-      setText('dp-months', info.b+' months');
+      setText('dp-months', fmtNum(info.b) + ' months');
       var parts=[];
       if(info.rawYears>0)  parts.push(info.rawYears +(info.rawYears===1?' yr':' yrs'));
       if(info.rawMonths>0) parts.push(info.rawMonths+(info.rawMonths===1?' month':' months'));
       if(info.rawDays>0)   parts.push(info.rawDays  +(info.rawDays===1?' day':' days'));
-      var rawEl=document.getElementById('dp-raw'),descEl=document.getElementById('dp-desc'),pillEl=document.getElementById('dp-pill');
-      if(rawEl) rawEl.innerHTML='<strong>'+(parts.join(', ')||'0 days')+'</strong>';
-      if(descEl&&pillEl){
-        if(info.roundedUp){
-          descEl.innerHTML='Days &ge; 3 &rarr; rounded <span class="hi">up</span> to '+info.b+' months';
-          pillEl.textContent='\u2191 Rounded up (+1 month)'; pillEl.className='rounding-badge up';
-        } else {
-          descEl.innerHTML='Days &le; 2 &rarr; leftover days <span class="hi">ignored</span>, using '+info.b+' months';
-          pillEl.textContent='\u2193 Rounded down (days ignored)'; pillEl.className='rounding-badge down';
-        }
-      }
+      setText('dp-raw', parts.join(', '));
       datePreviewEl.classList.add('show');
     }
     function hideDatePreview(){ if(datePreviewEl) datePreviewEl.classList.remove('show'); }
@@ -490,70 +474,15 @@
     /* ---- Add Entry ---- */
     var inpPrincipal;
 
-    function addEntry() {
-      clearAlerts();
+    var editor;
 
-      /* 1. Principal */
-      var rawA = inpPrincipal ? inpPrincipal.value.trim() : '';
-      if (!rawA){ showError('Please enter a Principal amount.', inpPrincipal); return; }
-      var a = parseFloat(rawA);
-      if (isNaN(a)||a<0){ showError('Principal must be a non-negative number.', inpPrincipal); return; }
-      if (a===0){
-        var ai=document.getElementById('alert-info'); if(ai) ai.classList.add('show');
-        clearForm(); hideDatePreview(); if(inpPrincipal) inpPrincipal.focus(); return;
-      }
-
-      /* 2. Acquire b */
-      var b;
-      if (inputMode==='date'){
-        var sv = inpStartDate ? inpStartDate.value : '';
-        var ev = inpCurrentDate ? inpCurrentDate.value : '';
-        if (!sv){ showError('Please select a Start Date.', inpStartDate); return; }
-        var sd = parseInputDate(sv);
-        var ed = ev ? parseInputDate(ev) : todayLocal();
-        if (sd>=ed){ showError('Start Date must be before Current Date.', inpStartDate); return; }
-        var info = calcMonths(sd,ed);
-        if (info.b<=0){ showError('Difference must be at least 1 month.', inpStartDate); return; }
-        b = info.b;
-      } else {
-        var inpMonths = document.getElementById('inp-months');
-        var rawB = inpMonths ? inpMonths.value.trim() : '';
-        if (!rawB){ showError('Please enter the Total Months (b).', inpMonths); return; }
-        b = parseInt(rawB, 10);
-        if (isNaN(b)||b<1){ showError('Total Months must be a positive whole number.', inpMonths); return; }
-      }
-
-      /* 3. Calculate
-         Rule 1 - 1%   Monthly:       amount = a * Math.pow(1 + (currentRate / 100), b)
-         Rule 2 - 1.5% Annual:        d=b%12; c=(b-d)/12; amount=a*Math.pow(1+(12*rate/100),c)*(1+(d*rate)/100)
-         Rule 3 - Others Semi-Annual: d=b%6;  c=(b-d)/6;  amount=a*Math.pow(1+(6*rate/100),c)*(1+(d*rate)/100)
-         No Math.floor used - strict integer division via (b-d)/N */
-      var currentRate = currentTab.rate;
-      var amount;
-
-      if (currentTab.monthly) {
-        /* Rule 1: 1% - Monthly compounding every single month */
-        amount = a * Math.pow(1 + (currentRate / 100), b);
-
-      } else if (currentTab.annual) {
-        /* Rule 2: 1.5% - Annual compounding every 12 months */
-        let d = b % 12;
-        let c = (b - d) / 12;
-        amount = a * Math.pow(1 + (12 * currentRate / 100), c) * (1 + (d * currentRate) / 100);
-
-      } else {
-        /* Rule 3: Semi-Annual - compounding every 6 months */
-        let d = b % 6;
-        let c = (b - d) / 6;
-        amount = a * Math.pow(1 + (6 * currentRate / 100), c) * (1 + (d * currentRate) / 100);
-      }
-
-      tabState[currentTab.id].entries.push({ principal:a, interest:amount-a, months:b, amount:amount });
-      renderCurrentTable();
-      updateSummary();
-      clearForm();
-      hideDatePreview();
-      if (inpPrincipal) inpPrincipal.focus();
+    function calculate(a, b) {
+      var rate = currentTab.rate / 100;
+      if (currentTab.monthly) return a * Math.pow(1 + rate, b);
+      var period = currentTab.annual ? 12 : 6;
+      var remaining = b % period;
+      var periods = (b - remaining) / period;
+      return a * Math.pow(1 + period * currentTab.rate / 100, periods) * (1 + remaining * currentTab.rate / 100);
     }
 
     /* ---- Render table ---- */
@@ -572,9 +501,10 @@
         var tr=document.createElement('tr'); tr.className='anim';
         tr.innerHTML='<td>'+(i+1)+'</td>'+
           '<td class="td-p">'+fmtNum(dP(e.principal))+'</td>'+
-          '<td class="td-m">'+e.months+'</td>'+
+          '<td class="td-m">'+ fmtNum(e.months) + '</td>'+
           '<td class="td-i">'+fmtNum(dI(e.interest))+'</td>'+
           '<td class="td-a">'+fmtNum(dA(e.amount))+'</td>';
+        editor.addActions(tr, e, i);
         tableBody.appendChild(tr);
       });
       if(badge) badge.textContent=entries.length===1?'1 entry':entries.length+' entries';
@@ -587,14 +517,15 @@
       var totM=entries.reduce(function(s,e){return s+e.months;},0);
       var totI=entries.reduce(function(s,e){return s+dI(e.interest);},0);
       var totA=entries.reduce(function(s,e){return s+dA(e.amount);},0);
-      setText('chip-p',fmtNum(totP)); setText('chip-m',totM);
+      setText('chip-p',fmtNum(totP)); setText('chip-m',fmtNum(totM));
       setText('chip-i',fmtNum(totI)); setText('chip-a',fmtNum(totA));
-      setText('tf-p',fmtNum(totP)); setText('tf-m',totM);
+      setText('tf-p',fmtNum(totP)); setText('tf-m',fmtNum(totM));
       setText('tf-i',fmtNum(totI)); setText('tf-a',fmtNum(totA));
     }
 
     /* ---- Reset ---- */
     function resetCurrentTab() {
+      editor.finish(false);
       tabState[currentTab.id].entries=[];
       renderCurrentTable(); updateSummary(); clearAlerts(); clearForm(); hideDatePreview();
       if(inpPrincipal) inpPrincipal.focus();
@@ -619,22 +550,21 @@
 
       if (inpCurrentDate) inpCurrentDate.value = toInputValue(todayLocal());
       if (inpStartDate) {
-        inpStartDate.setAttribute('max', toInputValue(todayLocal()));
-        inpStartDate.addEventListener('change', updatePreview);
+        inpStartDate.addEventListener('input', updatePreview);
+      inpStartDate.addEventListener('change', updatePreview);
       }
-      if (inpCurrentDate) inpCurrentDate.addEventListener('change', updatePreview);
+      if (inpCurrentDate) {
+      inpCurrentDate.addEventListener('input', updatePreview);
+      inpCurrentDate.addEventListener('change', updatePreview);
+    }
 
-      var btnAdd=document.getElementById('btn-add'), btnReset=document.getElementById('btn-reset');
-      if(btnAdd)   btnAdd.addEventListener('click', addEntry);
-      if(btnReset) btnReset.addEventListener('click', resetCurrentTab);
-
-      if (inpPrincipal) {
-        inpPrincipal.addEventListener('keydown', function(e){ if(e.key==='Enter') addEntry(); });
-        inpPrincipal.focus();
-      }
-      var inpMonths=document.getElementById('inp-months');
-      if(inpMonths) inpMonths.addEventListener('keydown', function(e){ if(e.key==='Enter') addEntry(); });
-
+      editor = createEntryEditor({
+        getEntries: () => tabState[currentTab.id].entries, calculate,
+        refresh: () => { renderCurrentTable(); updateSummary(); },
+        getMode: () => inputMode, setMode: setInputMode, preview: updatePreview, clearAlerts, showError
+      });
+      document.getElementById("btn-reset").onclick = resetCurrentTab;
+      inpPrincipal.focus();
       updateSummary();
     });
   </script>

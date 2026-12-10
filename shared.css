@@ -285,7 +285,7 @@ header p {
 .input-wrap:focus-within .icon { color: var(--accent); }
 
 .field-group input[type="number"],
-.field-group input[type="date"] {
+.field-group input.wheel-date {
   width: 100%;
   padding: 0.72rem 0.9rem 0.72rem 2.4rem;
   background: rgba(255,255,255,0.04);
@@ -298,10 +298,6 @@ header p {
   outline: none;
   transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
   color-scheme: dark;
-}
-.field-group input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: brightness(0.7) sepia(1) saturate(5) hue-rotate(140deg);
-  cursor: pointer;
 }
 .field-group input:focus {
   border-color: var(--border-focus);
@@ -362,18 +358,6 @@ header p {
 }
 .dp-rule strong { color: var(--purple); }
 .dp-rule .hi { color: var(--accent); font-weight: 700; }
-.rounding-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-top: 0.5rem;
-  padding: 0.22rem 0.7rem;
-  border-radius: 100px;
-  font-size: 0.69rem;
-  font-weight: 700;
-}
-.rounding-badge.down { background: rgba(74,86,120,0.3); border: 1px solid rgba(74,86,120,0.45); color: var(--text-secondary); }
-.rounding-badge.up   { background: var(--accent-dim);   border: 1px solid var(--border-focus);  color: var(--accent); }
 
 /* ── Buttons ─────────────────────────────────────────────────── */
 .btn-row { display: flex; gap: 0.9rem; margin-top: 1.5rem; flex-wrap: wrap; }
@@ -608,3 +592,9 @@ footer .f-accent { color: var(--accent); }
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input[type=number] { -moz-appearance: textfield; }
+
+.btn[hidden] { display: none; }
+.entry-actions { white-space: nowrap; }
+.entry-actions button { font: inherit; color: var(--accent); background: transparent; border: 0; padding: .55rem; cursor: pointer; }
+.entry-actions button:last-child { color: var(--danger); }
+.entry-actions button:hover { text-decoration: underline; }
