@@ -31,3 +31,10 @@
 .wheel-actions { display: flex; justify-content: space-between; margin-top: 1rem; }
 .wheel-actions button { padding: .55rem 1rem; }
 .wheel-actions button:last-child { color: #07111b; background: var(--accent); font-weight: 700; }
+.saved-entries { margin-top: 1rem; }
+.saved-entries summary { cursor: pointer; font-weight: 600; }
+.saved-list { margin-top: 1rem; font-size: .9rem; }
+.saved-list h3 { margin: 1rem 0 .4rem; overflow-wrap: anywhere; }
+.saved-list p { margin: .5rem 0; color: var(--text-secondary); }
+.saved-list button { background: transparent; color: var(--accent); border: 0; cursor: pointer; padding: .4rem .75rem .4rem 0; font: inherit; }
+#save-person-name { display: block; width: 100%; margin: .5rem 0; padding: .65rem; color: var(--text-primary); background: var(--bg-base); border: 1px solid var(--border); border-radius: 8px; }

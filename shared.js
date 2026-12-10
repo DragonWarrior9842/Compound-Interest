@@ -265,6 +265,7 @@
     }
 
     editor = createEntryEditor({
+      getScope: () => daily ? 'main:r1' : 'standalone:' + C.rate,
       getEntries: () => entries, calculate, daily: () => daily,
       getPeriod: () => daily ? Number(frequency.value) : 12, setPeriod: daily ? setPeriod : null,
       refresh: () => { renderTable(); updateSummary(); },

@@ -29,7 +29,7 @@ function formatDuration(months, days) {
     (days ? ' + ' + days + (days === 1 ? ' day' : ' days') : '');
 }
 
-function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, getPeriod = () => 12, setPeriod, daily = () => false, preview, clearAlerts, showError}) {
+function createEntryEditor({getEntries, getScope, calculate, refresh, getMode, setMode, getPeriod = () => 12, setPeriod, daily = () => false, preview, clearAlerts, showError}) {
   const byId = id => document.getElementById(id);
   const principal = byId('inp-principal');
   const start = byId('inp-start-date');
@@ -41,6 +41,7 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
   const cancel = byId('btn-cancel-edit');
   let editing = null;
   let original, draft;
+  const saved = createSavedEntries(getScope, entry => { getEntries().push(entry); refresh(); });
 
   function readForm(submit) {
     clearAlerts();
@@ -161,12 +162,16 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
   function addActions(row, entry, index) {
     const cell = row.insertCell();
     cell.className = 'entry-actions';
-    for (const label of ['Edit', 'Remove']) {
+    for (const label of ['Edit', 'Save for person', 'Remove']) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = label;
       button.setAttribute('aria-label', label + ' entry ' + (index + 1));
       button.onclick = () => {
+        if (label === 'Save for person') {
+          if (editing !== entry || update(true)) saved.save(entry);
+          return;
+        }
         if (label === 'Edit') {
           if (editing === entry) principal.focus();
           else edit(entry);
@@ -193,5 +198,5 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
   }
   add.onclick = submit;
   cancel.onclick = () => { finish(true); principal.focus(); };
-  return {addActions, update, finish};
+  return {addActions, update, finish, refreshSaved: saved.refresh};
 }

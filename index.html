@@ -319,6 +319,7 @@
   <script src="date-picker.js"></script>
   <script src="calendar-months.js"></script>
   <script src="calculation-store.js"></script>
+  <script src="saved-entries.js"></script>
   <script src="entry-editor.js"></script>
   <script>
     /* ================================================================
@@ -382,6 +383,7 @@
       if (!r || r.id===currentTab.id) return;
       editor.finish(false);
       currentTab = r;
+      editor.refreshSaved();
       applyTheme(r);
       updateTabButtons();
       updateHeaderText();
@@ -593,6 +595,7 @@
     }
 
       editor = createEntryEditor({
+        getScope: () => 'main:' + currentTab.id,
         getEntries: () => tabState[currentTab.id].entries, calculate, daily: () => currentTab.rate === 1,
         getPeriod: () => tabState[currentTab.id].period, setPeriod,
         refresh: () => { renderCurrentTable(); updateSummary(); },
