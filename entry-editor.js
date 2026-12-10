@@ -14,6 +14,16 @@ function roundedCompoundAmount(principal, months, period, periodRate, remainderR
 
 const periodLabels = {1: 'Monthly', 3: 'Quarterly', 6: 'Half-yearly', 12: 'Annually'};
 
+function simpleInterestAmount(principal, months, rate) {
+  // Keep decimal rates exact until the final round up to a whole rupee.
+  const [decimal, exponent = '0'] = String(rate).split('e');
+  const [whole, fraction = ''] = decimal.split('.');
+  const scale = fraction.length + 2 - Number(exponent);
+  const numerator = BigInt(principal) * BigInt(months) * BigInt(whole + fraction) * 10n ** BigInt(Math.max(0, -scale));
+  const denominator = 10n ** BigInt(Math.max(0, scale));
+  return Number(BigInt(principal) + (numerator + denominator - 1n) / denominator);
+}
+
 function formatDuration(months, days) {
   return months + (months === 1 ? ' month' : ' months') +
     (days ? ' + ' + days + (days === 1 ? ' day' : ' days') : '');
@@ -26,6 +36,7 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
   const end = byId('inp-current-date');
   const months = byId('inp-months');
   const dayField = byId('inp-days');
+  const rateField = byId('simple-rate');
   const add = byId('btn-add');
   const cancel = byId('btn-cancel-edit');
   let editing = null;
@@ -65,9 +76,13 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
       if (!Number.isSafeInteger(b) || b < 1) return invalid('Enter a positive number of months.', months);
     }
     const period = getPeriod();
-    const amount = calculate(a, b, period, days);
+    const rate = rateField && !rateField.disabled ? rateField.valueAsNumber : undefined;
+    if (rate !== undefined && (!Number.isFinite(rate) || rate < 0)) {
+      return invalid('Enter a monthly interest rate of zero or more.', rateField);
+    }
+    const amount = calculate(a, b, period, days, rate);
     if (!Number.isFinite(amount)) return invalid('The amount exceeds the calculator’s numeric range.', principal);
-    return {principal: a, months: b, days, interest: amount - a, amount, mode, period, startDate, endDate};
+    return {principal: a, months: b, days, interest: amount - a, amount, mode, period, rate, startDate, endDate};
   }
 
   function loadForm(values) {
@@ -78,6 +93,7 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
     end.value = values.endDate;
     if (months) months.value = values.months;
     if (dayField) dayField.value = values.days ?? '';
+    if (rateField && !rateField.disabled) rateField.value = values.rate ?? rateField.defaultValue;
     preview();
   }
 
@@ -107,7 +123,7 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
     if (editing && !update(true)) return;
     if (!editing) {
       draft = {mode: getMode(), period: getPeriod(), principal: principal.value, startDate: start.value,
-        endDate: end.value, months: months ? months.value : '', days: dayField?.value};
+        endDate: end.value, months: months ? months.value : '', days: dayField?.value, rate: rateField?.value};
     }
     editing = null;
     loadForm({...entry, months: entry.mode === 'manual' ? entry.months : ''});
@@ -168,11 +184,11 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
     }
   }
 
-  for (const field of [principal, start, end, months, dayField].filter(Boolean)) {
+  for (const field of [principal, start, end, months, dayField, rateField].filter(Boolean)) {
     field.addEventListener('input', () => update());
     field.addEventListener('change', () => update());
   }
-  for (const field of [principal, months, dayField].filter(Boolean)) {
+  for (const field of [principal, months, dayField, rateField].filter(Boolean)) {
     field.addEventListener('keydown', event => { if (event.key === 'Enter') submit(); });
   }
   add.onclick = submit;

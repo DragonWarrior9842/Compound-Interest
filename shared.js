@@ -29,7 +29,7 @@
   ];
 
   var C = window.RATE_CONFIG;  /* page-specific config */
-  var entries = [];
+  var entries = calculationStore.entries("standalone:" + C.rate);
 
   /* ── Apply CSS theme variables ─────────────────────────────── */
   function applyTheme() {
@@ -273,7 +273,13 @@
     if (daily) frequency.onchange = () => { fillLabels(); editor.update(); };
     document.getElementById("btn-reset").onclick = resetAll;
     inpPrincipal.focus();
+    renderTable();
     updateSummary();
+    window.addEventListener("calculations-restored", () => {
+      editor.finish(false);
+      renderTable();
+      updateSummary();
+    });
   });
 
 })();

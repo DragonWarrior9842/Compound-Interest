@@ -186,6 +186,13 @@
           <label for="compound-period">Compounding frequency</label>
           <select id="compound-period"></select>
         </div>
+        <div class="field-group" id="simple-rate-field" style="display:none">
+          <label for="simple-rate">Monthly interest rate (%)</label>
+          <div class="input-wrap">
+            <span class="icon" aria-hidden="true">%</span>
+            <input type="number" id="simple-rate" value="3" min="0" step="any" disabled />
+          </div>
+        </div>
         <div class="field-group">
           <label for="inp-principal">Principal Amount (&#8377;)</label>
           <div class="input-wrap">
@@ -274,6 +281,7 @@
         <div class="section-title" style="margin-bottom:0;flex:1;">Calculation Results</div>
         <div class="entry-badge" id="entry-badge">0 entries</div>
       </div>
+      <p class="field-hint">Entries stay in this browser tab until you refresh.</p>
       <div class="table-scroll">
         <table aria-label="Compound Interest Results">
           <thead>
@@ -281,7 +289,7 @@
               <th scope="col">Count</th>
               <th scope="col">Principal (&#8377;)</th>
               <th scope="col" class="th-m">Duration</th>
-              <th scope="col">Compounding</th>
+              <th scope="col" id="rate-column">Compounding</th>
               <th scope="col">Interest (&#8377;)</th>
               <th scope="col">Total Amount (&#8377;)</th>
               <th scope="col">Actions</th>
@@ -310,6 +318,7 @@
   </div>
   <script src="date-picker.js"></script>
   <script src="calendar-months.js"></script>
+  <script src="calculation-store.js"></script>
   <script src="entry-editor.js"></script>
   <script>
     /* ================================================================
@@ -329,14 +338,15 @@
       { id:'r2',   rate:2,    label:'2%',    accent:'#a78bfa', rgb:'167,139,250', annual:false },
       { id:'r25',  rate:2.5,  label:'2.5%',  accent:'#00e6c8', rgb:'0,230,200',   annual:false },
       { id:'r3',   rate:3,    label:'3%',    accent:'#f59e0b', rgb:'245,158,11',  annual:false },
-      { id:'r5',   rate:5,    label:'5%',    accent:'#f43f5e', rgb:'244,63,94',   annual:false }
+      { id:'r5',   rate:5,    label:'5%',    accent:'#f43f5e', rgb:'244,63,94',   annual:false },
+      { id:'simple', rate:3, label:'Simple Interest', simple:true, accent:'#38bdf8', rgb:'56,189,248' }
     ];
 
     var tabState = {};
     function defaultPeriod(rate) {
       return rate.annual ? 12 : 6;
     }
-    RATES.forEach(function(r){ tabState[r.id]={entries:[], period: defaultPeriod(r)}; });
+    RATES.forEach(function(r){ tabState[r.id]={entries:calculationStore.entries("main:" + r.id), period: defaultPeriod(r)}; });
 
     var currentTab = RATES[0];
     var inputMode  = 'date';
@@ -401,6 +411,10 @@
       const period = tabState[r.id].period;
       const usual = defaultPeriod(r);
       const select = document.getElementById('compound-period');
+      select.parentElement.style.display = r.simple ? 'none' : '';
+      document.getElementById('simple-rate-field').style.display = r.simple ? '' : 'none';
+      document.getElementById('simple-rate').disabled = !r.simple;
+      setText('rate-column', r.simple ? 'Monthly rate' : 'Compounding');
       const daily = r.rate === 1;
       const choices = daily ? [1, 3, 6, 12] : [6, 12];
       select.replaceChildren(...choices.map(n => new Option(periodLabels[n] + (n === usual ? " (default)" : ""), n)));
@@ -408,6 +422,14 @@
       document.getElementById("inp-months").step = daily ? "1" : "any";
       setText("day-rule", daily ? "Each leftover day earns 1/30 of the monthly interest." : "Any extra day counts as a full month.");
       select.value = String(period);
+      if (r.simple) {
+        setText('lbl-badge', 'Editable');
+        document.title = 'Simple Interest Calculator';
+        setText('lbl-h1', document.title);
+        setText('freq-text', 'Interest is calculated on the original principal each month.');
+        setText('lbl-formula', 'Interest = principal × monthly rate / 100 × months');
+        return;
+      }
       setText('lbl-badge', r.label);
       document.title = r.label + ' Compound Interest Calculator';
       setText('lbl-h1', r.label + ' ' + periodLabels[period] + ' Compounding Calculator');
@@ -486,7 +508,8 @@
 
     var editor;
 
-    function calculate(a, b, period = defaultPeriod(currentTab), days = 0) {
+    function calculate(a, b, period = defaultPeriod(currentTab), days = 0, rate = currentTab.rate) {
+      if (currentTab.simple) return simpleInterestAmount(a, b, rate);
       const monthlyRate = Math.round(currentTab.rate * 100);
       return roundedCompoundAmount(a, b, period, period * monthlyRate, monthlyRate, currentTab.rate === 1 ? days : 0);
     }
@@ -508,7 +531,7 @@
         tr.innerHTML='<td>'+(i+1)+'</td>'+
           '<td class="td-p">'+fmtNum(e.principal)+'</td>'+
           '<td class="td-m">'+ (currentTab.rate === 1 ? formatDuration(e.months, e.days) : fmtNum(e.months)) + '</td>'+
-          '<td>'+periodLabels[e.period || defaultPeriod(currentTab)]+'</td>'+
+          '<td>'+(currentTab.simple ? e.rate + '%' : periodLabels[e.period || defaultPeriod(currentTab)])+'</td>'+
           '<td class="td-i">'+fmtNum(e.interest)+'</td>'+
           '<td class="td-a">'+fmtNum(e.amount)+'</td>';
         editor.addActions(tr, e, i);
@@ -534,7 +557,8 @@
     /* ---- Reset ---- */
     function resetCurrentTab() {
       editor.finish(false);
-      tabState[currentTab.id].entries=[];
+      tabState[currentTab.id].entries.length = 0;
+      if (currentTab.simple) document.getElementById('simple-rate').value = currentTab.rate;
       setPeriod(defaultPeriod(currentTab));
       renderCurrentTable(); updateSummary(); clearAlerts(); clearForm(); hideDatePreview();
       if(inpPrincipal) inpPrincipal.focus();
@@ -580,7 +604,13 @@
       });
       document.getElementById("btn-reset").onclick = resetCurrentTab;
       inpPrincipal.focus();
+      renderCurrentTable();
       updateSummary();
+      window.addEventListener("calculations-restored", () => {
+        editor.finish(false);
+        renderCurrentTable();
+        updateSummary();
+      });
     });
   </script>
 
