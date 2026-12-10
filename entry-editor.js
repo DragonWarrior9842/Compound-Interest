@@ -1,3 +1,17 @@
+// Express percentage rates as integer basis points so exact rupee results stay exact.
+function roundedCompoundAmount(principal, months, period, periodRate, remainderRate) {
+  const cycles = Math.floor(months / period);
+  const remainder = months % period;
+  const cycleFactor = 10000 + periodRate;
+  const tailFactor = 10000 + remainder * remainderRate;
+  const estimate = principal * Math.pow(cycleFactor / 10000, cycles) * (tailFactor / 10000);
+  // Above this range a JavaScript number already has no fractional digits.
+  if (estimate > Number.MAX_SAFE_INTEGER) return Math.ceil(estimate);
+  const numerator = BigInt(principal) * BigInt(cycleFactor) ** BigInt(cycles) * BigInt(tailFactor);
+  const denominator = 10000n ** BigInt(cycles + 1);
+  return Number((numerator + denominator - 1n) / denominator);
+}
+
 function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, preview, clearAlerts, showError}) {
   const byId = id => document.getElementById(id);
   const principal = byId('inp-principal');
@@ -15,7 +29,7 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, pr
       showError(message, submit ? field : null);
       return null;
     }
-    const a = principal.valueAsNumber;
+    const a = Math.ceil(principal.valueAsNumber);
     if (!Number.isFinite(a) || a <= 0) return invalid('Enter a principal greater than zero.', principal);
     const mode = getMode();
     let b, startDate = '', endDate = '';
@@ -31,8 +45,8 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, pr
       startDate = toInputValue(first);
       endDate = toInputValue(last);
     } else {
-      b = months.valueAsNumber;
-      if (!Number.isSafeInteger(b) || b < 1) return invalid('Enter a positive whole number of months.', months);
+      b = Math.ceil(months.valueAsNumber);
+      if (!Number.isSafeInteger(b) || b < 1) return invalid('Enter a positive number of months.', months);
     }
     const amount = calculate(a, b);
     if (!Number.isFinite(amount)) return invalid('The amount exceeds the calculator’s numeric range.', principal);

@@ -217,7 +217,7 @@
           <label for="inp-months">Total Months (b)</label>
           <div class="input-wrap">
             <span class="icon" aria-hidden="true">&#128337;</span>
-            <input type="number" id="inp-months" placeholder="e.g. 24" min="1" step="1" autocomplete="off" />
+            <input type="number" id="inp-months" placeholder="e.g. 24" min="0" step="any" autocomplete="off" />
           </div>
           <span class="field-hint">Enter the number of months directly.</span>
         </div>
@@ -294,8 +294,7 @@
 
     <footer id="page-footer">
       Formula: <span class="f-a" id="lbl-formula"></span><br/>
-      d &amp; c = vars per tab &nbsp;|&nbsp; Partial months use the actual days between monthly anniversaries. &nbsp;|&nbsp;
-      Interest &amp; Amount via <span class="f-a">Math.ceil()</span>
+      d &amp; c = vars per tab &nbsp;|&nbsp; Any extra day counts as a full month. Principal and interest round up to whole rupees.
     </footer>
   </div>
   <script src="date-picker.js"></script>
@@ -308,9 +307,8 @@
          r1  (1%)   monthly: amount = a*(1+rate/100)^b
          r15 (1.5%) annual:  d=b%12; c=(b-d)/12; amount=a*(1+12r/100)^c*(1+dr/100)
          others semi-annual: d=b%6;  c=(b-d)/6;  amount=a*(1+6r/100)^c*(1+dr/100)
-       No Math.floor in compounding - strict (b-d)/N integer division.
        Input modes: 'date' -> calcMonths()->b  |  'manual' -> user types b
-       Display (Ankur.java): principal=floor, interest=ceil, amount=ceil
+       Amounts and durations round up to whole units.
     ================================================================ */
 
     var RATES = [
@@ -430,9 +428,9 @@
     }
 
     /* ---- Display helpers (Ankur.java rules) ---- */
-    function dP(n){ return Math.floor(n); }
-    function dI(n){ return Math.ceil(n);  }
-    function dA(n){ return Math.ceil(n);  }
+
+
+
     function setText(id,val){ var el=document.getElementById(id); if(el) el.textContent=val; }
     function fmtNum(n){ return n.toLocaleString('en-IN'); }
     function todayLocal(){ var t=new Date(); return new Date(t.getFullYear(),t.getMonth(),t.getDate()); }
@@ -450,7 +448,7 @@
       var info=calcMonths(sd,ed);
       setText('dp-start', fmtDate(sd));
       setText('dp-end',   fmtDate(ed));
-      setText('dp-months', fmtNum(info.b) + ' months');
+      setText('dp-months', fmtNum(info.b) + (info.b === 1 ? ' month' : ' months'));
       var parts=[];
       if(info.rawYears>0)  parts.push(info.rawYears +(info.rawYears===1?' yr':' yrs'));
       if(info.rawMonths>0) parts.push(info.rawMonths+(info.rawMonths===1?' month':' months'));
@@ -477,12 +475,9 @@
     var editor;
 
     function calculate(a, b) {
-      var rate = currentTab.rate / 100;
-      if (currentTab.monthly) return a * Math.pow(1 + rate, b);
-      var period = currentTab.annual ? 12 : 6;
-      var remaining = b % period;
-      var periods = (b - remaining) / period;
-      return a * Math.pow(1 + period * currentTab.rate / 100, periods) * (1 + remaining * currentTab.rate / 100);
+      const period = currentTab.monthly ? 1 : currentTab.annual ? 12 : 6;
+      const monthlyRate = Math.round(currentTab.rate * 100);
+      return roundedCompoundAmount(a, b, period, period * monthlyRate, monthlyRate);
     }
 
     /* ---- Render table ---- */
@@ -500,10 +495,10 @@
       entries.forEach(function(e,i){
         var tr=document.createElement('tr'); tr.className='anim';
         tr.innerHTML='<td>'+(i+1)+'</td>'+
-          '<td class="td-p">'+fmtNum(dP(e.principal))+'</td>'+
+          '<td class="td-p">'+fmtNum(e.principal)+'</td>'+
           '<td class="td-m">'+ fmtNum(e.months) + '</td>'+
-          '<td class="td-i">'+fmtNum(dI(e.interest))+'</td>'+
-          '<td class="td-a">'+fmtNum(dA(e.amount))+'</td>';
+          '<td class="td-i">'+fmtNum(e.interest)+'</td>'+
+          '<td class="td-a">'+fmtNum(e.amount)+'</td>';
         editor.addActions(tr, e, i);
         tableBody.appendChild(tr);
       });
@@ -513,10 +508,10 @@
     /* ---- Summary chips ---- */
     function updateSummary() {
       var entries=tabState[currentTab.id].entries;
-      var totP=entries.reduce(function(s,e){return s+dP(e.principal);},0);
+      var totP=entries.reduce(function(s,e){return s+e.principal;},0);
       var totM=entries.reduce(function(s,e){return s+e.months;},0);
-      var totI=entries.reduce(function(s,e){return s+dI(e.interest);},0);
-      var totA=entries.reduce(function(s,e){return s+dA(e.amount);},0);
+      var totI=entries.reduce(function(s,e){return s+e.interest;},0);
+      var totA=entries.reduce(function(s,e){return s+e.amount;},0);
       setText('chip-p',fmtNum(totP)); setText('chip-m',fmtNum(totM));
       setText('chip-i',fmtNum(totI)); setText('chip-a',fmtNum(totA));
       setText('tf-p',fmtNum(totP)); setText('tf-m',fmtNum(totM));

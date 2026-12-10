@@ -9,7 +9,7 @@
      b = calculated from exact calendar interval
 
    Display rules (Ankur.java):
-     principal : Math.floor()
+     principal : Math.ceil()
      interest  : Math.ceil()
      amount    : Math.ceil()
      totals    : integer sums
@@ -104,16 +104,13 @@
 
   /* ── Formula (generalized Ankur.java) ──────────────────────── */
   function calculate(a, b) {
-    var c = Math.floor(b / 12);                            /* complete years  */
-    var d = b % 12;                                        /* remaining months */
-    var amount   = a * Math.pow(1 + C.rate / 100, c) * (1 + d / 100);
-    return amount;
+    return roundedCompoundAmount(a, b, 12, Math.round(C.rate * 100), 100);
   }
 
-  /* Java display rules */
-  function dP(n) { return Math.floor(n); }
-  function dI(n) { return Math.ceil(n);  }
-  function dA(n) { return Math.ceil(n);  }
+
+
+
+
 
   /* ── DOM refs (set during init) ─────────────────────────────── */
   var inpPrincipal, inpStartDate, inpCurrentDate, datePreview;
@@ -134,7 +131,7 @@
 
     setText('dp-start',  fmtDate(sd));
     setText('dp-end',    fmtDate(ed));
-    setText('dp-months', fmtNum(info.b) + ' months');
+    setText('dp-months', fmtNum(info.b) + (info.b === 1 ? ' month' : ' months'));
 
     /* raw diff string */
     var parts = [];
@@ -178,10 +175,10 @@
       tr.className = 'anim';
       tr.innerHTML =
         '<td>' + (i + 1) + '</td>' +
-        '<td class="td-p">' + fmtNum(dP(e.principal)) + '</td>' +
+        '<td class="td-p">' + fmtNum(e.principal) + '</td>' +
         '<td class="td-m">' + fmtNum(e.months) + '</td>' +
-        '<td class="td-i">' + fmtNum(dI(e.interest))  + '</td>' +
-        '<td class="td-a">' + fmtNum(dA(e.amount))    + '</td>';
+        '<td class="td-i">' + fmtNum(e.interest)  + '</td>' +
+        '<td class="td-a">' + fmtNum(e.amount)    + '</td>';
       editor.addActions(tr, e, i);
       tableBody.appendChild(tr);
     });
@@ -191,10 +188,10 @@
 
   /* ── Update summary chips and footer totals ─────────────────── */
   function updateSummary() {
-    var totP = entries.reduce(function (s, e) { return s + dP(e.principal); }, 0);
+    var totP = entries.reduce(function (s, e) { return s + e.principal; }, 0);
     var totM = entries.reduce(function (s, e) { return s + e.months;        }, 0);
-    var totI = entries.reduce(function (s, e) { return s + dI(e.interest);  }, 0);
-    var totA = entries.reduce(function (s, e) { return s + dA(e.amount);    }, 0);
+    var totI = entries.reduce(function (s, e) { return s + e.interest;  }, 0);
+    var totA = entries.reduce(function (s, e) { return s + e.amount;    }, 0);
 
     setText('chip-p', fmtNum(totP));
     setText('chip-m', fmtNum(totM));
