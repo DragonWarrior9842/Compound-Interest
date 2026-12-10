@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CompoundCalc - Multi-Rate Interest Calculator</title>
-  <meta name="description" content="Multi-rate compound interest SPA with monthly (1%), annual (1.5%), and semi-annual (1.75%-5%) compounding, auto date-based or manual month calculation." />
+  <meta name="description" content="Multi-rate compound interest SPA with flexible 1% monthly-rate, annual (1.5%), and semi-annual (1.75%-5%) compounding, auto date-based or manual month calculation." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -160,10 +160,10 @@
       <div class="header-badge">
         &#128201;&nbsp;<span class="badge-rate" id="lbl-badge">1%</span>&nbsp;Monthly Rate
       </div>
-      <h1 id="lbl-h1">1% Monthly Compounding Calculator</h1>
+      <h1 id="lbl-h1">1% Half-Yearly Compounding Calculator</h1>
       <div class="freq-banner" id="freq-banner">
         <span class="freq-dot"></span>
-        <span id="freq-text">Compounding Frequency: <strong>Monthly</strong> (Interest added every 1 month)</span>
+        <span id="freq-text">Interest compounds every 6 months.</span>
       </div>
     </header>
 
@@ -226,6 +226,10 @@
           </div>
           <span class="field-hint">Enter the number of months directly.</span>
         </div>
+        <div class="field-group" id="manual-days-field">
+          <label for="inp-days">Leftover days</label>
+          <input type="number" id="inp-days" min="0" max="30" step="1" placeholder="0" />
+        </div>
       </div>
 
       <!-- Date Difference Preview -->
@@ -234,7 +238,7 @@
         <div class="dp-grid">
           <div><div class="dp-cell-label">Start Date</div><div class="dp-cell-value v-purple" id="dp-start">&#8212;</div></div>
           <div><div class="dp-cell-label">Current Date</div><div class="dp-cell-value v-accent" id="dp-end">&#8212;</div></div>
-          <div><div class="dp-cell-label">Months Used (b)</div><div class="dp-cell-value v-gold" id="dp-months">&#8212;</div></div>
+          <div><div class="dp-cell-label">Time used</div><div class="dp-cell-value v-gold" id="dp-months">&#8212;</div></div>
         </div>
         <div class="dp-rule">
           Elapsed time: <strong id="dp-raw"></strong>
@@ -259,7 +263,7 @@
     <!-- Summary Chips -->
     <div class="summary-row" id="summary-row">
       <div class="chip"><div class="chip-label">Total Principal</div><div class="chip-value c-p" id="chip-p">0</div></div>
-      <div class="chip"><div class="chip-label">Total Months (b)</div><div class="chip-value c-m" id="chip-m">0</div></div>
+      <div class="chip"><div class="chip-label">Total duration</div><div class="chip-value c-m" id="chip-m">0</div></div>
       <div class="chip"><div class="chip-label">Total Interest</div><div class="chip-value c-i" id="chip-i">0</div></div>
       <div class="chip"><div class="chip-label">Grand Total Amount</div><div class="chip-value c-a" id="chip-a">0</div></div>
     </div>
@@ -276,7 +280,7 @@
             <tr>
               <th scope="col">Count</th>
               <th scope="col">Principal (&#8377;)</th>
-              <th scope="col" class="th-m">Months (b)</th>
+              <th scope="col" class="th-m">Duration</th>
               <th scope="col">Compounding</th>
               <th scope="col">Interest (&#8377;)</th>
               <th scope="col">Total Amount (&#8377;)</th>
@@ -301,7 +305,7 @@
 
     <footer id="page-footer">
       Formula: <span class="f-a" id="lbl-formula"></span><br/>
-      d &amp; c = vars per tab &nbsp;|&nbsp; Any extra day counts as a full month. Principal and interest round up to whole rupees.
+      <span id="day-rule">Each leftover day earns 1/30 of the monthly interest.</span> Principal and interest round up to whole rupees.
     </footer>
   </div>
   <script src="date-picker.js"></script>
@@ -311,7 +315,7 @@
     /* ================================================================
        CompoundCalc SPA
        RATES:
-         r1  (1%)   monthly: amount = a*(1+rate/100)^b
+         r1 (1%) uses completed calendar months and simple daily interest on a 30-day basis.
          r15 (1.5%) annual:  d=b%12; c=(b-d)/12; amount=a*(1+12r/100)^c*(1+dr/100)
          others semi-annual: d=b%6;  c=(b-d)/6;  amount=a*(1+6r/100)^c*(1+dr/100)
        Input modes: 'date' -> calcMonths()->b  |  'manual' -> user types b
@@ -319,20 +323,19 @@
     ================================================================ */
 
     var RATES = [
-      { id:'r1',   rate:1,    label:'1%',    accent:'#38bdf8', rgb:'56,189,248',  monthly:true,  annual:false },
-      { id:'r15',  rate:1.5,  label:'1.5%',  accent:'#34d399', rgb:'52,211,153',  monthly:false, annual:true  },
-      { id:'r175', rate:1.75, label:'1.75%', accent:'#10d9a0', rgb:'16,217,160',  monthly:false, annual:false },
-      { id:'r2',   rate:2,    label:'2%',    accent:'#a78bfa', rgb:'167,139,250', monthly:false, annual:false },
-      { id:'r25',  rate:2.5,  label:'2.5%',  accent:'#00e6c8', rgb:'0,230,200',   monthly:false, annual:false },
-      { id:'r3',   rate:3,    label:'3%',    accent:'#f59e0b', rgb:'245,158,11',  monthly:false, annual:false },
-      { id:'r5',   rate:5,    label:'5%',    accent:'#f43f5e', rgb:'244,63,94',   monthly:false, annual:false }
+      { id:'r1',   rate:1,    label:'1%',    accent:'#38bdf8', rgb:'56,189,248',  annual:false },
+      { id:'r15',  rate:1.5,  label:'1.5%',  accent:'#34d399', rgb:'52,211,153',  annual:true  },
+      { id:'r175', rate:1.75, label:'1.75%', accent:'#10d9a0', rgb:'16,217,160',  annual:false },
+      { id:'r2',   rate:2,    label:'2%',    accent:'#a78bfa', rgb:'167,139,250', annual:false },
+      { id:'r25',  rate:2.5,  label:'2.5%',  accent:'#00e6c8', rgb:'0,230,200',   annual:false },
+      { id:'r3',   rate:3,    label:'3%',    accent:'#f59e0b', rgb:'245,158,11',  annual:false },
+      { id:'r5',   rate:5,    label:'5%',    accent:'#f43f5e', rgb:'244,63,94',   annual:false }
     ];
 
     var tabState = {};
     function defaultPeriod(rate) {
-      return rate.monthly ? 1 : rate.annual ? 12 : 6;
+      return rate.annual ? 12 : 6;
     }
-    const periodLabels = {1: 'Monthly', 6: 'Every 6 months', 12: 'Annually'};
     RATES.forEach(function(r){ tabState[r.id]={entries:[], period: defaultPeriod(r)}; });
 
     var currentTab = RATES[0];
@@ -398,32 +401,19 @@
       const period = tabState[r.id].period;
       const usual = defaultPeriod(r);
       const select = document.getElementById('compound-period');
-      select.replaceChildren(new Option(periodLabels[usual] + ' (default)', usual));
-      if (usual !== 12) select.add(new Option('Annually', 12));
+      const daily = r.rate === 1;
+      const choices = daily ? [1, 3, 6, 12] : usual === 12 ? [12] : [usual, 12];
+      select.replaceChildren(...choices.map(n => new Option(periodLabels[n] + (n === usual ? " (default)" : ""), n)));
+      document.getElementById("manual-days-field").style.display = daily ? "" : "none";
+      document.getElementById("inp-months").step = daily ? "1" : "any";
+      setText("day-rule", daily ? "Each leftover day earns 1/30 of the monthly interest." : "Any extra day counts as a full month.");
       select.value = String(period);
       select.disabled = usual === 12;
       setText('lbl-badge', r.label);
       document.title = r.label + ' Compound Interest Calculator';
-      if (period === 1) {
-        setText('lbl-h1', r.label + ' Monthly Compounding Calculator');
-        document.getElementById('freq-text').innerHTML =
-          'Compounding Frequency: <strong>Monthly</strong> (Interest added every 1 month)';
-        setText('lbl-formula', 'Amount = a \u00d7 (1 + '+r.rate+'/100)\u1d47  where b = total months');
-      } else if (period === 12) {
-        setText('lbl-h1', r.label + ' Annual Compounding Calculator');
-        document.getElementById('freq-text').innerHTML =
-          'Compounding Frequency: <strong>Annually</strong> (Interest added every 12 months)';
-        setText('lbl-formula',
-          'Amount = a \u00d7 (1 + 12\u00d7'+r.rate+'/100)\u1d9c \u00d7 (1 + d\u00d7'+r.rate+'/100)' +
-          '  |  d = b mod 12, c = (b \u2212 d) / 12');
-      } else {
-        setText('lbl-h1', r.label + ' Semi-Annual Compounding Calculator');
-        document.getElementById('freq-text').innerHTML =
-          'Compounding Frequency: <strong>Semi-Annually</strong> (Interest added every 6 months)';
-        setText('lbl-formula',
-          'Amount = a \u00d7 (1 + 6\u00d7'+r.rate+'/100)\u1d9c \u00d7 (1 + d\u00d7'+r.rate+'/100)' +
-          '  |  d = b mod 6, c = (b \u2212 d) / 6');
-      }
+      setText('lbl-h1', r.label + ' ' + periodLabels[period] + ' Compounding Calculator');
+      setText('freq-text', 'Interest compounds every ' + period + (period === 1 ? ' month.' : ' months.'));
+      setText('lbl-formula', 'Amount = principal × (1 + ' + (period * r.rate) + '/100)ᶜ × (1 + ' + r.rate + '/100 × ' + (daily ? '(remaining months + days/30)' : 'remaining months') + '), where c is the number of completed cycles.');
     }
 
     /* ---- Input mode toggle ---- */
@@ -471,7 +461,7 @@
       var info=calcMonths(sd,ed);
       setText('dp-start', fmtDate(sd));
       setText('dp-end',   fmtDate(ed));
-      setText('dp-months', fmtNum(info.b) + (info.b === 1 ? ' month' : ' months'));
+      setText('dp-months', currentTab.rate === 1 ? formatDuration(info.wholeMonths, info.rawDays) : formatDuration(info.b, 0));
       var parts=[];
       if(info.rawYears>0)  parts.push(info.rawYears +(info.rawYears===1?' yr':' yrs'));
       if(info.rawMonths>0) parts.push(info.rawMonths+(info.rawMonths===1?' month':' months'));
@@ -497,9 +487,9 @@
 
     var editor;
 
-    function calculate(a, b, period = defaultPeriod(currentTab)) {
+    function calculate(a, b, period = defaultPeriod(currentTab), days = 0) {
       const monthlyRate = Math.round(currentTab.rate * 100);
-      return roundedCompoundAmount(a, b, period, period * monthlyRate, monthlyRate);
+      return roundedCompoundAmount(a, b, period, period * monthlyRate, monthlyRate, currentTab.rate === 1 ? days : 0);
     }
 
     /* ---- Render table ---- */
@@ -518,7 +508,7 @@
         var tr=document.createElement('tr'); tr.className='anim';
         tr.innerHTML='<td>'+(i+1)+'</td>'+
           '<td class="td-p">'+fmtNum(e.principal)+'</td>'+
-          '<td class="td-m">'+ fmtNum(e.months) + '</td>'+
+          '<td class="td-m">'+ (currentTab.rate === 1 ? formatDuration(e.months, e.days) : fmtNum(e.months)) + '</td>'+
           '<td>'+periodLabels[e.period || defaultPeriod(currentTab)]+'</td>'+
           '<td class="td-i">'+fmtNum(e.interest)+'</td>'+
           '<td class="td-a">'+fmtNum(e.amount)+'</td>';
@@ -533,11 +523,12 @@
       var entries=tabState[currentTab.id].entries;
       var totP=entries.reduce(function(s,e){return s+e.principal;},0);
       var totM=entries.reduce(function(s,e){return s+e.months;},0);
+      const duration = currentTab.rate === 1 ? formatDuration(totM, entries.reduce((sum, e) => sum + (e.days || 0), 0)) : fmtNum(totM);
       var totI=entries.reduce(function(s,e){return s+e.interest;},0);
       var totA=entries.reduce(function(s,e){return s+e.amount;},0);
-      setText('chip-p',fmtNum(totP)); setText('chip-m',fmtNum(totM));
+      setText('chip-p',fmtNum(totP)); setText('chip-m',duration);
       setText('chip-i',fmtNum(totI)); setText('chip-a',fmtNum(totA));
-      setText('tf-p',fmtNum(totP)); setText('tf-m',fmtNum(totM));
+      setText('tf-p',fmtNum(totP)); setText('tf-m',duration);
       setText('tf-i',fmtNum(totI)); setText('tf-a',fmtNum(totA));
     }
 
@@ -554,6 +545,7 @@
       if(inpPrincipal) inpPrincipal.value='';
       if(inpStartDate) inpStartDate.value='';
       var im=document.getElementById('inp-months'); if(im) im.value='';
+      document.getElementById('inp-days').value = '';
     }
 
     /* ---- Init ---- */
@@ -578,7 +570,7 @@
     }
 
       editor = createEntryEditor({
-        getEntries: () => tabState[currentTab.id].entries, calculate,
+        getEntries: () => tabState[currentTab.id].entries, calculate, daily: () => currentTab.rate === 1,
         getPeriod: () => tabState[currentTab.id].period, setPeriod,
         refresh: () => { renderCurrentTable(); updateSummary(); },
         getMode: () => inputMode, setMode: setInputMode, preview: updatePreview, clearAlerts, showError

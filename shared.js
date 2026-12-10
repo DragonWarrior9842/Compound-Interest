@@ -69,7 +69,20 @@
   }
 
   /* ── Populate dynamic text labels ──────────────────────────── */
+  const daily = C.rate === 1;
+  const frequency = document.getElementById("compound-period");
+  function setPeriod(period) {
+    frequency.value = String(period || 6);
+    fillLabels();
+  }
   function fillLabels() {
+    if (daily) {
+      const period = Number(frequency.value);
+      setText("lbl-h1", "1% " + periodLabels[period] + " Compounding Calculator");
+      setText("lbl-subtitle", "1% per month. Interest compounds every " + period + (period === 1 ? " month." : " months."));
+      setText("lbl-formula", "Amount = principal × (1 + " + period + "/100)ᶜ × (1 + (remaining months + days/30)/100), where c is the number of completed cycles.");
+      return;
+    }
     document.title = C.label + ' Compound Interest Calculator';
     setText('lbl-badge',    C.label);
     setText('lbl-h1',       C.label + ' Annual Rate Calculator');
@@ -103,7 +116,8 @@
   }
 
   /* ── Formula (generalized Ankur.java) ──────────────────────── */
-  function calculate(a, b) {
+  function calculate(a, b, period, days) {
+    if (daily) return roundedCompoundAmount(a, b, period, period * 100, 100, days);
     return roundedCompoundAmount(a, b, 12, Math.round(C.rate * 100), 100);
   }
 
@@ -131,7 +145,7 @@
 
     setText('dp-start',  fmtDate(sd));
     setText('dp-end',    fmtDate(ed));
-    setText('dp-months', fmtNum(info.b) + (info.b === 1 ? ' month' : ' months'));
+    setText('dp-months', daily ? formatDuration(info.wholeMonths, info.rawDays) : formatDuration(info.b, 0));
 
     /* raw diff string */
     var parts = [];
@@ -176,7 +190,8 @@
       tr.innerHTML =
         '<td>' + (i + 1) + '</td>' +
         '<td class="td-p">' + fmtNum(e.principal) + '</td>' +
-        '<td class="td-m">' + fmtNum(e.months) + '</td>' +
+        '<td class="td-m">' + (daily ? formatDuration(e.months, e.days) : fmtNum(e.months)) + '</td>' +
+        (daily ? '<td>' + periodLabels[e.period || 6] + '</td>' : '') +
         '<td class="td-i">' + fmtNum(e.interest)  + '</td>' +
         '<td class="td-a">' + fmtNum(e.amount)    + '</td>';
       editor.addActions(tr, e, i);
@@ -190,15 +205,16 @@
   function updateSummary() {
     var totP = entries.reduce(function (s, e) { return s + e.principal; }, 0);
     var totM = entries.reduce(function (s, e) { return s + e.months;        }, 0);
+    const duration = daily ? formatDuration(totM, entries.reduce((sum, e) => sum + (e.days || 0), 0)) : fmtNum(totM);
     var totI = entries.reduce(function (s, e) { return s + e.interest;  }, 0);
     var totA = entries.reduce(function (s, e) { return s + e.amount;    }, 0);
 
     setText('chip-p', fmtNum(totP));
-    setText('chip-m', fmtNum(totM));
+    setText('chip-m', duration);
     setText('chip-i', fmtNum(totI));
     setText('chip-a', fmtNum(totA));
     setText('tf-p', fmtNum(totP));
-    setText('tf-m', fmtNum(totM));
+    setText('tf-m', duration);
     setText('tf-i', fmtNum(totI));
     setText('tf-a', fmtNum(totA));
   }
@@ -207,6 +223,7 @@
   function resetAll() {
     editor.finish(false);
     entries.length = 0;
+    if (daily) setPeriod(6);
     var tableSection = document.getElementById('table-section');
     var summaryRow   = document.getElementById('summary-row');
     var tableBody    = document.getElementById('table-body');
@@ -248,10 +265,12 @@
     }
 
     editor = createEntryEditor({
-      getEntries: () => entries, calculate,
+      getEntries: () => entries, calculate, daily: () => daily,
+      getPeriod: () => daily ? Number(frequency.value) : 12, setPeriod: daily ? setPeriod : null,
       refresh: () => { renderTable(); updateSummary(); },
       getMode: () => "date", preview: updatePreview, clearAlerts, showError
     });
+    if (daily) frequency.onchange = () => { fillLabels(); editor.update(); };
     document.getElementById("btn-reset").onclick = resetAll;
     inpPrincipal.focus();
     updateSummary();

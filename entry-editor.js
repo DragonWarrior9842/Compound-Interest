@@ -1,23 +1,31 @@
 // Express percentage rates as integer basis points so exact rupee results stay exact.
-function roundedCompoundAmount(principal, months, period, periodRate, remainderRate) {
+function roundedCompoundAmount(principal, months, period, periodRate, remainderRate, days = 0) {
   const cycles = Math.floor(months / period);
   const remainder = months % period;
   const cycleFactor = 10000 + periodRate;
-  const tailFactor = 10000 + remainder * remainderRate;
-  const estimate = principal * Math.pow(cycleFactor / 10000, cycles) * (tailFactor / 10000);
+  const tailFactor = 300000 + (30 * remainder + days) * remainderRate;
+  const estimate = principal * Math.pow(cycleFactor / 10000, cycles) * (tailFactor / 300000);
   // Above this range a JavaScript number already has no fractional digits.
   if (estimate > Number.MAX_SAFE_INTEGER) return Math.ceil(estimate);
   const numerator = BigInt(principal) * BigInt(cycleFactor) ** BigInt(cycles) * BigInt(tailFactor);
-  const denominator = 10000n ** BigInt(cycles + 1);
+  const denominator = 10000n ** BigInt(cycles + 1) * 30n;
   return Number((numerator + denominator - 1n) / denominator);
 }
 
-function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, getPeriod = () => 12, setPeriod, preview, clearAlerts, showError}) {
+const periodLabels = {1: 'Monthly', 3: 'Quarterly', 6: 'Half-yearly', 12: 'Annually'};
+
+function formatDuration(months, days) {
+  return months + (months === 1 ? ' month' : ' months') +
+    (days ? ' + ' + days + (days === 1 ? ' day' : ' days') : '');
+}
+
+function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, getPeriod = () => 12, setPeriod, daily = () => false, preview, clearAlerts, showError}) {
   const byId = id => document.getElementById(id);
   const principal = byId('inp-principal');
   const start = byId('inp-start-date');
   const end = byId('inp-current-date');
   const months = byId('inp-months');
+  const dayField = byId('inp-days');
   const add = byId('btn-add');
   const cancel = byId('btn-cancel-edit');
   let editing = null;
@@ -32,7 +40,7 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
     const a = Math.ceil(principal.valueAsNumber);
     if (!Number.isFinite(a) || a <= 0) return invalid('Enter a principal greater than zero.', principal);
     const mode = getMode();
-    let b, startDate = '', endDate = '';
+    let b, days = 0, startDate = '', endDate = '';
     if (mode === 'date') {
       const first = parseInputDate(start.value);
       const last = end.value ? parseInputDate(end.value) : new Date();
@@ -41,17 +49,25 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
       last.setHours(0, 0, 0, 0);
       if (first > new Date()) return invalid('Start Date cannot be in the future.', start);
       if (first >= last) return invalid('Start Date must be before Current Date.', start);
-      b = calcMonths(first, last).b;
+      const elapsed = calcMonths(first, last);
+      b = daily() ? elapsed.wholeMonths : elapsed.b;
+      days = daily() ? elapsed.rawDays : 0;
       startDate = toInputValue(first);
       endDate = toInputValue(last);
+    } else if (daily()) {
+      b = months.value === '' ? 0 : months.valueAsNumber;
+      days = dayField.value === '' ? 0 : dayField.valueAsNumber;
+      if (!Number.isSafeInteger(b) || b < 0 || months.validity.badInput) return invalid('Enter whole months, starting at zero.', months);
+      if (!Number.isInteger(days) || days < 0 || days > 30 || dayField.validity.badInput) return invalid('Enter 0 to 30 leftover days.', dayField);
+      if (!b && !days) return invalid('Enter at least one month or one day.', months);
     } else {
       b = Math.ceil(months.valueAsNumber);
       if (!Number.isSafeInteger(b) || b < 1) return invalid('Enter a positive number of months.', months);
     }
     const period = getPeriod();
-    const amount = calculate(a, b, period);
+    const amount = calculate(a, b, period, days);
     if (!Number.isFinite(amount)) return invalid('The amount exceeds the calculator’s numeric range.', principal);
-    return {principal: a, months: b, interest: amount - a, amount, mode, period, startDate, endDate};
+    return {principal: a, months: b, days, interest: amount - a, amount, mode, period, startDate, endDate};
   }
 
   function loadForm(values) {
@@ -61,6 +77,7 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
     start.value = values.startDate;
     end.value = values.endDate;
     if (months) months.value = values.months;
+    if (dayField) dayField.value = values.days ?? '';
     preview();
   }
 
@@ -90,7 +107,7 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
     if (editing && !update(true)) return;
     if (!editing) {
       draft = {mode: getMode(), period: getPeriod(), principal: principal.value, startDate: start.value,
-        endDate: end.value, months: months ? months.value : ''};
+        endDate: end.value, months: months ? months.value : '', days: dayField?.value};
     }
     editing = null;
     loadForm({...entry, months: entry.mode === 'manual' ? entry.months : ''});
@@ -120,6 +137,7 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
     }
     principal.value = start.value = '';
     if (months) months.value = '';
+    if (dayField) dayField.value = '';
     preview();
     principal.focus();
   }
@@ -150,11 +168,11 @@ function createEntryEditor({getEntries, calculate, refresh, getMode, setMode, ge
     }
   }
 
-  for (const field of [principal, start, end, months].filter(Boolean)) {
+  for (const field of [principal, start, end, months, dayField].filter(Boolean)) {
     field.addEventListener('input', () => update());
     field.addEventListener('change', () => update());
   }
-  for (const field of [principal, months].filter(Boolean)) {
+  for (const field of [principal, months, dayField].filter(Boolean)) {
     field.addEventListener('keydown', event => { if (event.key === 'Enter') submit(); });
   }
   add.onclick = submit;

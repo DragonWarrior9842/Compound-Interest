@@ -22,6 +22,7 @@ function calcMonths(startDate, endDate) {
   const anchor = anniversary(wholeMonths);
   const remaining = end - anchor;
   return {
+    wholeMonths,
     b: wholeMonths + (remaining > 0 ? 1 : 0),
     rawYears: Math.floor(wholeMonths / 12),
     rawMonths: wholeMonths % 12,
